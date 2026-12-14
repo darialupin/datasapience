@@ -1892,19 +1892,6 @@ document.fonts.ready.then(()=>{fit();stageScale=1;stage.style.transform='scale(1
 })();
 
 </script>
-<script>
-/* Свайп внутри окна сцены пробрасываем презентации: события этого iframe не доходят до родителя. */
-(function(){
-  var sx = null;
-  addEventListener('touchstart', function(e){ var t = e.touches[0]; sx = t ? {x: t.clientX, y: t.clientY} : null; }, {passive:true});
-  addEventListener('touchend', function(e){
-    if (!sx) return;
-    var t = e.changedTouches[0], dx = t.clientX - sx.x, dy = t.clientY - sx.y; sx = null;
-    if (Math.abs(dx) > 30 && Math.abs(dx) > Math.abs(dy) * 1.4) {
-      try { parent.postMessage({kacNav: dx < 0 ? 1 : -1}, '*'); } catch(_) {}
-    }
-  }, {passive:true});
-})();
-</script>
+
 </body>
 </html>

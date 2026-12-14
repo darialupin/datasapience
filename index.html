@@ -1650,7 +1650,7 @@ function showTouchHint() {
   sessionStorage.setItem('kacHint', '1');
   const portrait = innerHeight > innerWidth * 1.2;
   el.querySelector('span').innerHTML = portrait
-    ? 'Свайп — <b>дальше</b>. Поверните телефон ⤾ для крупного текста'
+    ? 'Свайп — <b>дальше</b> · поверните телефон ⤾'
     : 'Свайп влево — <b>дальше</b>, вправо — назад';
   setTimeout(() => el.classList.add('show'), 900);
   setTimeout(() => el.classList.remove('show'), 7000);

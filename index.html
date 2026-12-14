@@ -145,6 +145,23 @@ ul.dots li.cur:before{background:var(--amber);box-shadow:0 0 0 4px rgba(233,162,
 .slide li.proof {font-weight:700}
 .slide li.proof::before {box-shadow:0 0 0 3px rgba(79,154,171,.28)}
 
+
+/* ── мобильная навигация: кнопки в экранных координатах, не в масштабе сцены ── */
+#touchbar{display:none}
+#touchhint{display:none}
+@media (max-width:900px),(pointer:coarse){
+  #touchbar{display:flex;gap:12px;position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:90}
+  #touchbar button{width:60px;height:60px;border-radius:50%;background:rgba(255,255,255,.94);color:#004158;
+    font:400 30px/1 "Ping LCG",system-ui,sans-serif;display:flex;align-items:center;justify-content:center;
+    box-shadow:0 6px 18px rgba(0,6,14,.28);transition:transform .12s ease,opacity .2s}
+  #touchbar button:active{transform:scale(.94)}
+  #touchbar button[disabled]{opacity:.3}
+  #touchhint{display:flex;position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));transform:translateX(-50%);
+    z-index:90;align-items:center;gap:10px;padding:10px 16px;border-radius:999px;background:rgba(6,32,44,.82);
+    color:#EAF6FA;font:400 15px/1.2 "Ping LCG",system-ui,sans-serif;white-space:nowrap;opacity:0;transition:opacity .35s ease;pointer-events:none}
+  #touchhint.show{opacity:1}
+  #touchhint b{font-weight:500;color:#8DE969}
+}
 </style>
 <style>
 /* Сцены презентации. Все размеры заданы для общего холста 1920 × 1080. */
@@ -1535,6 +1552,8 @@ const DECK = {
     $$('#chapters button[data-to]').forEach(b => b.addEventListener('click', () => show(+b.dataset.to, 0, true)));
     $$('[data-goto]').forEach(b => b.addEventListener('click', () => { const i = SLIDES.findIndex(s => s.id === b.dataset.goto); if (i >= 0) show(i, 0, true); }));
     $('#next').addEventListener('click', next); $('#prev').addEventListener('click', prev);
+    $('#tnext')?.addEventListener('click', next); $('#tprev')?.addEventListener('click', prev);
+    showTouchHint();
     addEventListener('resize', fit); fit();
     addEventListener('hashchange', () => { const m = location.hash.match(/^#\/(\d+)(?:\/(\d+))?/); if (m && (+m[1] !== idx + 1 || +m[2] !== step + 1)) fromHash(); });
     /* заголовок в одну строку: длинный ужимается, а не уходит за край */
@@ -1593,6 +1612,7 @@ function chromeUpdate() {
   $$('#chapters button').forEach(b => b.classList.toggle('on', b.dataset.k === el.dataset.ch));
   $('#dots').innerHTML = c.stops > 1 ? Array.from({length: c.stops}, (_, k) => `<i class="${k < step ? 'done' : k === step ? 'cur' : ''}"></i>`).join('') : '';
   $('#num').textContent = `${idx + 1} / ${SLIDES.length}`;
+  typeof navState === 'function' && navState();
   history.replaceState(null, '', `#/${idx + 1}/${step + 1}`);
 }
 function next() { const c = CTRL.get(SLIDES[idx].id); if (step < c.stops - 1) show(idx, step + 1, true); else if (idx < SLIDES.length - 1) show(idx + 1, 0, true); }
@@ -1606,9 +1626,34 @@ addEventListener('keydown', e => {
   else if (e.key === 'End') show(SLIDES.length - 1, 0, true);
   else if ('fFаА'.includes(e.key)) { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); }
 });
-let tx = null;
-addEventListener('touchstart', e => { tx = e.touches[0].clientX; }, {passive: true});
-addEventListener('touchend', e => { if (tx === null) return; const d = e.changedTouches[0].clientX - tx; tx = null; if (Math.abs(d) > 50) (d < 0 ? next : prev)(); });
+let tS = null;
+addEventListener('touchstart', e => { const t = e.touches[0]; tS = t ? {x: t.clientX, y: t.clientY} : null; }, {passive: true});
+addEventListener('touchend', e => {
+  if (tS === null) return;
+  const t = e.changedTouches[0], dx = t.clientX - tS.x, dy = t.clientY - tS.y; tS = null;
+  if (Math.abs(dx) > 30 && Math.abs(dx) > Math.abs(dy) * 1.4) (dx < 0 ? next : prev)();
+}, {passive: true});
+/* свайп, начатый внутри окна сцены: клип присылает сигнал родителю */
+addEventListener('message', e => { const m = e.data || {}; if (m.kacNav) (m.kacNav > 0 ? next : prev)(); });
+function navState() {
+  const c = CTRL.get(SLIDES[idx].id);
+  const p = $('#tprev'), n = $('#tnext');
+  if (p) p.disabled = (step === 0 && idx === 0);
+  if (n) n.disabled = (step === c.stops - 1 && idx === SLIDES.length - 1);
+}
+
+function showTouchHint() {
+  const el = $('#touchhint');
+  if (!el || !matchMedia('(max-width:900px),(pointer:coarse)').matches) return;
+  if (sessionStorage.getItem('kacHint')) return;
+  sessionStorage.setItem('kacHint', '1');
+  const portrait = innerHeight > innerWidth * 1.2;
+  el.querySelector('span').innerHTML = portrait
+    ? 'Свайп — <b>дальше</b>. Поверните телефон ⤾ — текст станет крупнее'
+    : 'Свайп влево — <b>дальше</b>, вправо — назад';
+  setTimeout(() => el.classList.add('show'), 900);
+  setTimeout(() => el.classList.remove('show'), 7000);
+}
 function fit() {
   const s = Math.min(innerWidth / 1920, innerHeight / 1080);
   stage.style.transform = `scale(${s})`; stage.style.left = (innerWidth - 1920 * s) / 2 + 'px'; stage.style.top = (innerHeight - 1080 * s) / 2 + 'px';
@@ -1954,6 +1999,11 @@ setupStory('s29', (body, step, state, redraw) => {
 
 </script>
 
+<div id="touchhint"><span>Свайп влево — <b>дальше</b>, вправо — назад</span></div>
+<div id="touchbar">
+  <button id="tprev" aria-label="Предыдущий шаг">‹</button>
+  <button id="tnext" aria-label="Следующий шаг">›</button>
+</div>
 <script>DECK.start();</script>
 </body>
 </html>
